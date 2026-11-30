@@ -1,0 +1,793 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MOSIBA — Exclusive Access Waitlist</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        offwhite: '#F5F5F0',
+                        ink: '#0A0A0A',
+                        graphite: '#171717',
+                        stone: '#E5E5DF',
+                        ash: '#6E6E6A',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['Space Mono', 'monospace'],
+                    },
+                    letterSpacing: {
+                        widest: '.28em',
+                        ultra: '.42em',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F5F5F0;
+            color: #0A0A0A;
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+        }
+        /* Subtle editorial grain overlay */
+        .editorial-grid {
+            background-image: linear-gradient(to right, rgba(10, 10, 10, 0.04) 1px, transparent 1px),
+                              linear-gradient(to bottom, rgba(10, 10, 10, 0.04) 1px, transparent 1px);
+            background-size: 48px 48px;
+        }
+        /* Custom brutalist checkbox */
+        .brutal-check:checked {
+            background-color: #F5F5F0;
+            border-color: #F5F5F0;
+        }
+        .brutal-check:checked::after {
+            content: '✓';
+            display: block;
+            color: #0A0A0A;
+            font-weight: 900;
+            font-size: 13px;
+            text-align: center;
+            line-height: 18px;
+        }
+        /* Custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #F5F5F0;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #0A0A0A;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between editorial-grid selection:bg-ink selection:text-offwhite">
+
+    <!-- Top Toast / Message Notification (Replaces alert()) -->
+    <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+        <div class="bg-ink text-offwhite border border-offwhite/20 px-5 py-3.5 rounded-none shadow-2xl flex items-center gap-3">
+            <span class="w-2 h-2 bg-offwhite inline-block animate-pulse"></span>
+            <span id="toast-message" class="font-mono text-xs uppercase tracking-wider">Notification</span>
+        </div>
+    </div>
+
+    <!-- Top Editorial Navigation Bar -->
+    <header class="w-full border-b border-ink/15 bg-offwhite/90 backdrop-blur-md sticky top-0 z-40">
+        <div class="max-w-6xl mx-auto px-4 sm:px-8 h-16 sm:h-20 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <span class="w-2.5 h-2.5 bg-ink inline-block"></span>
+                <span class="font-mono text-[11px] uppercase tracking-widest text-ash hidden sm:inline">ARCHIVE // DROP 01</span>
+            </div>
+
+            <!-- Brand Header -->
+            <a href="#" onclick="resetToHome(event)" class="text-2xl sm:text-3xl font-black tracking-ultra uppercase text-ink select-none">
+                MOSIBA
+            </a>
+
+            <div class="flex items-center gap-2 sm:gap-4">
+                <button id="ledger-toggle-btn" onclick="openLedgerModal()" class="font-mono text-[11px] uppercase tracking-widest px-3 py-2 border border-ink text-ink hover:bg-ink hover:text-offwhite transition-colors rounded-sm flex items-center gap-2">
+                    <span>Entries</span>
+                    <span id="header-count-badge" class="bg-ink text-offwhite px-1.5 py-0.5 text-[10px] font-bold">0</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Editorial Container -->
+    <main class="flex-grow max-w-6xl w-full mx-auto px-4 sm:px-8 py-10 sm:py-16">
+        
+        <!-- Hero Header Banner -->
+        <section class="mb-12 sm:mb-16 border-b border-ink pb-10">
+            <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
+                <div>
+                    <p class="font-mono text-xs uppercase tracking-widest text-ash mb-3">PRIVATE ACCESS PROTOCOL // 2026</p>
+                    <h1 class="text-5xl sm:text-7xl md:text-8xl font-black uppercase tracking-tight leading-[0.9] text-ink">
+                        MOSIBA<br/>
+                        <span class="text-transparent bg-clip-text bg-gradient-to-r from-ink via-ink/80 to-ink/50">WAITLIST.</span>
+                    </h1>
+                </div>
+                <div class="max-w-sm">
+                    <p class="text-sm sm:text-base text-ink/80 leading-relaxed font-normal">
+                        Register your credentials below to enter the official queue and unlock verification steps for early release access.
+                    </p>
+                    <div class="mt-4 flex items-center gap-3 font-mono text-[11px] uppercase tracking-wider text-ash">
+                        <span class="inline-block w-2 h-2 rounded-full bg-emerald-600"></span>
+                        <span id="db-status-text">QUEUE ACTIVE — RECORDING ENTRIES</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Primary Workspace Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+
+            <!-- LEFT COLUMN: Authentication / Sign-In Card OR Active Member Pass -->
+            <div class="lg:col-span-5">
+                
+                <!-- VIEW 1: Sign Up / Log In Form -->
+                <div id="auth-card" class="bg-ink text-offwhite p-6 sm:p-8 rounded-md border border-ink shadow-[8px_8px_0px_0px_rgba(10,10,10,0.18)]">
+                    <div class="flex items-center justify-between border-b border-offwhite/15 pb-4 mb-6">
+                        <div>
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-offwhite/60 block">STEP 00 // IDENTITY</span>
+                            <h2 id="auth-title" class="text-xl sm:text-2xl font-extrabold uppercase tracking-wider mt-0.5">Sign Up / Log In</h2>
+                        </div>
+                        <div class="flex bg-graphite p-1 rounded-sm border border-offwhite/15">
+                            <button type="button" id="tab-signup" onclick="setAuthMode('signup')" class="px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider bg-offwhite text-ink font-bold rounded-sm transition">Join</button>
+                            <button type="button" id="tab-login" onclick="setAuthMode('login')" class="px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-offwhite/70 hover:text-offwhite rounded-sm transition">Log In</button>
+                        </div>
+                    </div>
+
+                    <form id="waitlist-form" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+                        <div>
+                            <label for="user-name" class="block font-mono text-[11px] uppercase tracking-widest text-offwhite/80 mb-1.5">Full Name *</label>
+                            <input 
+                                type="text" 
+                                id="user-name" 
+                                required 
+                                placeholder="e.g. Nizou Alami" 
+                                class="w-full bg-graphite border border-offwhite/25 focus:border-offwhite text-offwhite placeholder-offwhite/35 px-4 py-3 text-sm rounded-sm outline-none transition"
+                            />
+                        </div>
+
+                        <div>
+                            <label for="user-email" class="block font-mono text-[11px] uppercase tracking-widest text-offwhite/80 mb-1.5">Email Address *</label>
+                            <input 
+                                type="email" 
+                                id="user-email" 
+                                required 
+                                placeholder="name@domain.com" 
+                                class="w-full bg-graphite border border-offwhite/25 focus:border-offwhite text-offwhite placeholder-offwhite/35 px-4 py-3 text-sm rounded-sm outline-none transition"
+                            />
+                        </div>
+
+                        <div>
+                            <label for="user-handle" class="block font-mono text-[11px] uppercase tracking-widest text-offwhite/80 mb-1.5">IG / TikTok Handle <span class="text-offwhite/40">(Optional)</span></label>
+                            <input 
+                                type="text" 
+                                id="user-handle" 
+                                placeholder="@yourhandle" 
+                                class="w-full bg-graphite border border-offwhite/25 focus:border-offwhite text-offwhite placeholder-offwhite/35 px-4 py-3 text-sm rounded-sm outline-none transition"
+                            />
+                        </div>
+
+                        <div class="pt-2">
+                            <button type="submit" id="submit-btn" class="w-full bg-offwhite text-ink hover:bg-stone font-extrabold uppercase tracking-widest text-xs sm:text-sm py-4 px-6 rounded-sm transition-all flex items-center justify-center gap-3 cursor-pointer">
+                                <span id="submit-btn-text">Enter Waitlist & Unlock Steps</span>
+                                <span>→</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <p class="mt-5 font-mono text-[10px] text-offwhite/50 leading-relaxed">
+                        Every sign-up and sign-in is automatically logged with your name, email, and timestamp for official MOSIBA verification.
+                    </p>
+                </div>
+
+                <!-- VIEW 2: Authenticated Member Pass (Shown after Sign Up / Log In) -->
+                <div id="member-card" class="hidden bg-ink text-offwhite p-6 sm:p-8 rounded-md border border-ink shadow-[8px_8px_0px_0px_rgba(10,10,10,0.18)]">
+                    <div class="flex items-center justify-between border-b border-offwhite/15 pb-4 mb-5">
+                        <div>
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-emerald-400 block">● VERIFIED SESSION RECORDED</span>
+                            <h2 class="text-xl font-extrabold uppercase tracking-wider mt-0.5">Member Pass</h2>
+                        </div>
+                        <button onclick="signOutUser()" class="font-mono text-[10px] uppercase tracking-widest px-3 py-1.5 border border-offwhite/25 hover:bg-offwhite hover:text-ink transition rounded-sm">
+                            Switch / Log Out
+                        </button>
+                    </div>
+
+                    <div class="space-y-3 bg-graphite p-4 rounded-sm border border-offwhite/15 mb-6">
+                        <div>
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-offwhite/50 block">REGISTERED NAME</span>
+                            <p id="member-display-name" class="text-lg font-bold tracking-wide text-offwhite">—</p>
+                        </div>
+                        <div class="border-t border-offwhite/10 pt-2.5">
+                            <span class="font-mono text-[10px] uppercase tracking-widest text-offwhite/50 block">REGISTERED EMAIL</span>
+                            <p id="member-display-email" class="font-mono text-xs text-offwhite/90 break-all">—</p>
+                        </div>
+                        <div class="border-t border-offwhite/10 pt-2.5 flex justify-between items-center">
+                            <div>
+                                <span class="font-mono text-[10px] uppercase tracking-widest text-offwhite/50 block">QUEUE STATUS</span>
+                                <p id="member-step-progress" class="font-mono text-xs font-bold text-offwhite">0 / 3 STEPS COMPLETED</p>
+                            </div>
+                            <span id="member-queue-badge" class="font-mono text-[10px] uppercase px-2.5 py-1 bg-offwhite text-ink font-bold rounded-sm">
+                                LOGGED
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Progress Bar -->
+                    <div class="mb-2 flex justify-between font-mono text-[10px] uppercase tracking-widest text-offwhite/70">
+                        <span>Verification Progress</span>
+                        <span id="progress-percent">0%</span>
+                    </div>
+                    <div class="w-full h-2 bg-graphite rounded-sm overflow-hidden border border-offwhite/15">
+                        <div id="progress-bar-fill" class="h-full bg-offwhite transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT COLUMN: Mandatory Waitlist Instructions & Video Showcase -->
+            <div class="lg:col-span-7 space-y-6">
+                
+                <!-- Instructions Container -->
+                <div class="bg-offwhite border-2 border-ink p-6 sm:p-8 rounded-md shadow-[8px_8px_0px_0px_rgba(10,10,10,1)]">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-ink/15 pb-4 mb-6">
+                        <div>
+                            <span class="font-mono text-[11px] uppercase tracking-widest text-ash block">MANDATORY PROTOCOL</span>
+                            <h2 class="text-2xl sm:text-3xl font-black uppercase tracking-tight text-ink">Waitlist Instructions</h2>
+                        </div>
+                        <span id="instructions-lock-tag" class="font-mono text-[10px] uppercase tracking-widest px-3 py-1 bg-ink text-offwhite self-start sm:self-center rounded-sm">
+                            SIGN IN TO CHECK OFF
+                        </span>
+                    </div>
+
+                    <!-- Step-by-Step List -->
+                    <div class="space-y-4">
+                        
+                        <!-- STEP 1 -->
+                        <div id="step-card-1" class="border border-ink p-4 sm:p-5 rounded-sm bg-offwhite hover:bg-stone/50 transition">
+                            <div class="flex items-start gap-4">
+                                <input type="checkbox" id="check-step-1" onchange="toggleStep(1)" class="brutal-check mt-1 w-5 h-5 appearance-none border-2 border-ink bg-offwhite checked:bg-ink cursor-pointer flex-shrink-0 transition" />
+                                <div class="flex-grow">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-mono text-xs font-bold uppercase tracking-widest text-ink">01 // FOLLOW ACCOUNTS</span>
+                                        <span class="font-mono text-[10px] uppercase px-2 py-0.5 border border-ink/30 text-ash">IG + TIKTOK</span>
+                                    </div>
+                                    <p class="mt-2 text-sm sm:text-base font-medium text-ink leading-snug">
+                                        Follow the account <span class="font-extrabold underline decoration-2">@nizouvids</span> &amp; <span class="font-extrabold underline decoration-2">@nizouarchives</span> on Instagram and TikTok.
+                                    </p>
+                                    <!-- Quick Action Handle Pills -->
+                                    <div class="mt-3 flex flex-wrap gap-2">
+                                        <button type="button" onclick="copyText('@nizouvids', 'Copied @nizouvids')" class="font-mono text-[11px] uppercase tracking-wider px-3 py-1.5 bg-ink text-offwhite hover:bg-graphite transition rounded-sm flex items-center gap-1.5">
+                                            <span>@nizouvids</span>
+                                            <span class="text-offwhite/60 text-[10px]">COPY</span>
+                                        </button>
+                                        <button type="button" onclick="copyText('@nizouarchives', 'Copied @nizouarchives')" class="font-mono text-[11px] uppercase tracking-wider px-3 py-1.5 bg-ink text-offwhite hover:bg-graphite transition rounded-sm flex items-center gap-1.5">
+                                            <span>@nizouarchives</span>
+                                            <span class="text-offwhite/60 text-[10px]">COPY</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- STEP 2 -->
+                        <div id="step-card-2" class="border border-ink p-4 sm:p-5 rounded-sm bg-offwhite hover:bg-stone/50 transition">
+                            <div class="flex items-start gap-4">
+                                <input type="checkbox" id="check-step-2" onchange="toggleStep(2)" class="brutal-check mt-1 w-5 h-5 appearance-none border-2 border-ink bg-offwhite checked:bg-ink cursor-pointer flex-shrink-0 transition" />
+                                <div class="flex-grow">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-mono text-xs font-bold uppercase tracking-widest text-ink">02 // COMMENT KEYWORD</span>
+                                        <span class="font-mono text-[10px] uppercase px-2 py-0.5 border border-ink/30 text-ash">REQUIRED</span>
+                                    </div>
+                                    <p class="mt-2 text-sm sm:text-base font-medium text-ink leading-snug">
+                                        Comment on the video below saying <span class="font-black bg-ink text-offwhite px-2 py-0.5 tracking-widest">“MAROC”</span>
+                                    </p>
+                                    <div class="mt-3">
+                                        <button type="button" onclick="copyText('MAROC', 'Copied keyword: MAROC')" class="font-mono text-[11px] uppercase tracking-widest px-3.5 py-1.5 border border-ink text-ink hover:bg-ink hover:text-offwhite transition rounded-sm inline-flex items-center gap-2 font-bold">
+                                            <span>Copy “MAROC”</span>
+                                            <span>⧉</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- STEP 3 -->
+                        <div id="step-card-3" class="border border-ink p-4 sm:p-5 rounded-sm bg-offwhite hover:bg-stone/50 transition">
+                            <div class="flex items-start gap-4">
+                                <input type="checkbox" id="check-step-3" onchange="toggleStep(3)" class="brutal-check mt-1 w-5 h-5 appearance-none border-2 border-ink bg-offwhite checked:bg-ink cursor-pointer flex-shrink-0 transition" />
+                                <div class="flex-grow">
+                                    <div class="flex flex-wrap items-center justify-between gap-2">
+                                        <span class="font-mono text-xs font-bold uppercase tracking-widest text-ink">03 // AMPLIFY DROP</span>
+                                        <span class="font-mono text-[10px] uppercase px-2 py-0.5 border border-ink/30 text-ash">5+ SHARES</span>
+                                    </div>
+                                    <p class="mt-2 text-sm sm:text-base font-medium text-ink leading-snug">
+                                        Share the video to <span class="font-extrabold underline decoration-2">5+ people</span>.
+                                    </p>
+                                    <div class="mt-3">
+                                        <button type="button" onclick="shareCampaignLink()" class="font-mono text-[11px] uppercase tracking-widest px-3.5 py-1.5 border border-ink text-ink hover:bg-ink hover:text-offwhite transition rounded-sm inline-flex items-center gap-2">
+                                            <span>Copy Waitlist Share Link</span>
+                                            <span>↗</span>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <!-- Final Confirmation Banner (Lights up when all 3 checkboxes are checked) -->
+                    <div id="completion-banner" class="hidden mt-6 bg-ink text-offwhite p-5 rounded-sm border border-ink flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                        <div>
+                            <p class="font-mono text-[10px] uppercase tracking-widest text-emerald-400">ALL STEPS VERIFIED</p>
+                            <p class="text-sm sm:text-base font-bold mt-0.5">You are locked into the MOSIBA Waitlist.</p>
+                        </div>
+                        <button type="button" onclick="openLedgerModal()" class="font-mono text-xs uppercase tracking-widest px-4 py-2.5 bg-offwhite text-ink font-bold rounded-sm hover:bg-stone transition whitespace-nowrap">
+                            View Entry Log →
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="w-full border-t border-ink/15 bg-offwhite py-8 mt-12">
+        <div class="max-w-6xl mx-auto px-4 sm:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <span class="font-black tracking-ultra uppercase text-sm text-ink">MOSIBA</span>
+                <span class="text-ash font-mono text-xs">© 2026</span>
+            </div>
+            <div class="flex items-center gap-6 font-mono text-[11px] uppercase tracking-widest text-ash">
+                <span>@nizouvids</span>
+                <span>@nizouarchives</span>
+                <button onclick="openLedgerModal()" class="text-ink underline hover:opacity-70">Sign-In Ledger</button>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ADMIN / WAITLIST ENTRIES LEDGER MODAL -->
+    <div id="ledger-modal" class="fixed inset-0 z-50 hidden bg-ink/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-offwhite border-2 border-ink w-full max-w-4xl max-h-[88vh] flex flex-col rounded-md shadow-2xl overflow-hidden">
+            
+            <!-- Modal Header -->
+            <div class="bg-ink text-offwhite px-6 py-5 flex items-center justify-between border-b border-offwhite/15">
+                <div>
+                    <span class="font-mono text-[10px] uppercase tracking-widest text-offwhite/60 block">MOSIBA DATABASE // LIVE LOG</span>
+                    <h3 class="text-xl sm:text-2xl font-black uppercase tracking-wider">Signed-In Waitlist Ledger</h3>
+                </div>
+                <button onclick="closeLedgerModal()" class="w-9 h-9 border border-offwhite/30 text-offwhite hover:bg-offwhite hover:text-ink flex items-center justify-center font-mono text-lg transition rounded-sm">
+                    ✕
+                </button>
+            </div>
+
+            <!-- Search & Export Controls -->
+            <div class="p-4 sm:px-6 bg-stone/60 border-b border-ink/15 flex flex-col sm:flex-row gap-3 justify-between items-stretch sm:items-center">
+                <input 
+                    type="text" 
+                    id="ledger-search" 
+                    oninput="renderLedgerTable()" 
+                    placeholder="Filter by name, email, or handle..." 
+                    class="bg-offwhite border border-ink px-3.5 py-2 text-xs sm:text-sm font-mono text-ink placeholder-ash outline-none flex-grow rounded-sm"
+                />
+                <div class="flex items-center gap-2">
+                    <button onclick="exportCSV()" class="font-mono text-xs uppercase tracking-widest px-4 py-2 bg-ink text-offwhite hover:bg-graphite transition rounded-sm font-bold whitespace-nowrap">
+                        Export CSV ↓
+                    </button>
+                </div>
+            </div>
+
+            <!-- Entries Table -->
+            <div class="overflow-y-auto flex-grow p-4 sm:px-6">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="border-b-2 border-ink font-mono text-[10px] sm:text-[11px] uppercase tracking-widest text-ash">
+                            <th class="py-3 pr-3">#</th>
+                            <th class="py-3 px-3">Name</th>
+                            <th class="py-3 px-3">Email</th>
+                            <th class="py-3 px-3 hidden md:table-cell">Handle</th>
+                            <th class="py-3 px-3 hidden sm:table-cell">Action / Steps</th>
+                            <th class="py-3 pl-3 text-right">Signed In</th>
+                        </tr>
+                    </thead>
+                    <tbody id="ledger-tbody" class="divide-y divide-ink/10 text-xs sm:text-sm">
+                        <!-- Dynamically populated -->
+                    </tbody>
+                </table>
+                <div id="ledger-empty" class="hidden py-12 text-center font-mono text-xs uppercase tracking-widest text-ash">
+                    No entries recorded yet. Sign up or log in to create the first record.
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="px-6 py-3.5 bg-offwhite border-t border-ink/15 flex items-center justify-between font-mono text-[11px] text-ash">
+                <span id="ledger-total-label">TOTAL RECORDS: 0</span>
+                <span>PERSISTENT CLOUD SYNC</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase & Application Logic -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global State
+        let db = null;
+        let auth = null;
+        let firebaseUser = null;
+        let appId = typeof __app_id !== 'undefined' ? __app_id : 'mosiba-waitlist';
+        let authMode = 'signup'; // 'signup' or 'login'
+        let currentMember = null; // { id, name, email, handle, stepsCompleted, lastSignedIn, actionType }
+        let allEntries = [];
+
+        // Initialize Firebase cleanly with fallback if config is unavailable
+        async function initApp() {
+            try {
+                if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+                    const firebaseConfig = JSON.parse(__firebase_config);
+                    const app = initializeApp(firebaseConfig);
+                    auth = getAuth(app);
+                    db = getFirestore(app);
+
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
+
+                    onAuthStateChanged(auth, (user) => {
+                        firebaseUser = user;
+                        if (user) {
+                            subscribeToWaitlistLedger();
+                        }
+                    });
+                } else {
+                    document.getElementById('db-status-text').textContent = 'QUEUE ACTIVE — SESSION MODE';
+                }
+            } catch (err) {
+                console.error('Initialization notice:', err);
+                document.getElementById('db-status-text').textContent = 'QUEUE ACTIVE — SESSION MODE';
+            }
+        }
+
+        // Subscribe to public waitlist entries collection (Rule 1 & Rule 2 compliant: simple collection query, sort in JS)
+        function subscribeToWaitlistLedger() {
+            if (!db || !firebaseUser) return;
+            const entriesRef = collection(db, 'artifacts', appId, 'public', 'data', 'mosiba_waitlist_entries');
+            
+            onSnapshot(entriesRef, (snapshot) => {
+                const items = [];
+                snapshot.forEach((docSnap) => {
+                    items.push({ id: docSnap.id, ...docSnap.data() });
+                });
+                // Sort newest first in memory
+                items.sort((a, b) => (b.timestampMs || 0) - (a.timestampMs || 0));
+                allEntries = items;
+
+                // Update count badge & table
+                document.getElementById('header-count-badge').textContent = allEntries.length;
+                renderLedgerTable();
+
+                // Sync active member if already logged in
+                if (currentMember) {
+                    const updated = allEntries.find(e => e.email.toLowerCase() === currentMember.email.toLowerCase());
+                    if (updated) {
+                        currentMember = updated;
+                        updateMemberUI();
+                    }
+                }
+            }, (error) => {
+                console.error('Ledger sync error:', error);
+            });
+        }
+
+        // Toggle between Sign Up and Log In tabs
+        window.setAuthMode = function(mode) {
+            authMode = mode;
+            const tabSignup = document.getElementById('tab-signup');
+            const tabLogin = document.getElementById('tab-login');
+            const authTitle = document.getElementById('auth-title');
+            const btnText = document.getElementById('submit-btn-text');
+
+            if (mode === 'signup') {
+                tabSignup.className = 'px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider bg-offwhite text-ink font-bold rounded-sm transition';
+                tabLogin.className = 'px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-offwhite/70 hover:text-offwhite rounded-sm transition';
+                authTitle.textContent = 'Sign Up / Join';
+                btnText.textContent = 'Join Waitlist & Unlock Steps';
+            } else {
+                tabLogin.className = 'px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider bg-offwhite text-ink font-bold rounded-sm transition';
+                tabSignup.className = 'px-2.5 py-1 font-mono text-[10px] uppercase tracking-wider text-offwhite/70 hover:text-offwhite rounded-sm transition';
+                authTitle.textContent = 'Member Log In';
+                btnText.textContent = 'Log In & View Instructions';
+            }
+        };
+
+        // Handle Sign Up / Log In Form Submission
+        window.handleAuthSubmit = async function(e) {
+            e.preventDefault();
+            const nameInput = document.getElementById('user-name').value.trim();
+            const emailInput = document.getElementById('user-email').value.trim().toLowerCase();
+            const handleInput = document.getElementById('user-handle').value.trim();
+
+            if (!nameInput || !emailInput) {
+                showToast('Please enter both your name and email.');
+                return;
+            }
+
+            const submitBtn = document.getElementById('submit-btn');
+            submitBtn.disabled = true;
+            submitBtn.style.opacity = '0.7';
+
+            // Sanitize email for deterministic document ID so repeat sign-ins update & log cleanly
+            const docId = emailInput.replace(/[^a-z0-9]/g, '_');
+            const existing = allEntries.find(item => item.email.toLowerCase() === emailInput);
+            const now = new Date();
+
+            const entryRecord = {
+                name: nameInput,
+                email: emailInput,
+                handle: handleInput || (existing?.handle || ''),
+                stepsCompleted: existing?.stepsCompleted || [false, false, false],
+                lastAction: authMode === 'signup' ? 'Signed Up' : 'Logged In',
+                signInCount: (existing?.signInCount || 0) + 1,
+                lastSignedIn: now.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                timestampMs: Date.now()
+            };
+
+            try {
+                if (db && firebaseUser) {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'mosiba_waitlist_entries', docId);
+                    await setDoc(docRef, entryRecord, { merge: true });
+                } else {
+                    // Fallback in-memory recording if offline/no config
+                    const idx = allEntries.findIndex(item => item.email === emailInput);
+                    if (idx >= 0) allEntries[idx] = { id: docId, ...entryRecord };
+                    else allEntries.unshift({ id: docId, ...entryRecord });
+                    document.getElementById('header-count-badge').textContent = allEntries.length;
+                    renderLedgerTable();
+                }
+
+                currentMember = { id: docId, ...entryRecord };
+                updateMemberUI();
+                showToast(`Welcome, ${nameInput}. Your sign-in has been recorded.`);
+            } catch (err) {
+                console.error('Error saving sign-in record:', err);
+                showToast('Recorded locally. Please check connection.');
+            } finally {
+                submitBtn.disabled = false;
+                submitBtn.style.opacity = '1';
+            }
+        };
+
+        // Update UI after Sign-In / Sign-Up
+        function updateMemberUI() {
+            if (!currentMember) {
+                document.getElementById('auth-card').classList.remove('hidden');
+                document.getElementById('member-card').classList.add('hidden');
+                document.getElementById('instructions-lock-tag').textContent = 'SIGN IN TO CHECK OFF';
+                document.getElementById('check-step-1').checked = false;
+                document.getElementById('check-step-2').checked = false;
+                document.getElementById('check-step-3').checked = false;
+                document.getElementById('completion-banner').classList.add('hidden');
+                return;
+            }
+
+            document.getElementById('auth-card').classList.add('hidden');
+            document.getElementById('member-card').classList.remove('hidden');
+            document.getElementById('instructions-lock-tag').textContent = 'ACTIVE SESSION';
+
+            document.getElementById('member-display-name').textContent = currentMember.name;
+            document.getElementById('member-display-email').textContent = currentMember.email;
+
+            const steps = currentMember.stepsCompleted || [false, false, false];
+            document.getElementById('check-step-1').checked = !!steps[0];
+            document.getElementById('check-step-2').checked = !!steps[1];
+            document.getElementById('check-step-3').checked = !!steps[2];
+
+            const completedCount = steps.filter(Boolean).length;
+            const pct = Math.round((completedCount / 3) * 100);
+
+            document.getElementById('member-step-progress').textContent = `${completedCount} / 3 STEPS COMPLETED`;
+            document.getElementById('progress-percent').textContent = `${pct}%`;
+            document.getElementById('progress-bar-fill').style.width = `${pct}%`;
+
+            if (completedCount === 3) {
+                document.getElementById('completion-banner').classList.remove('hidden');
+                document.getElementById('member-queue-badge').textContent = 'VERIFIED';
+            } else {
+                document.getElementById('completion-banner').classList.add('hidden');
+                document.getElementById('member-queue-badge').textContent = 'IN PROGRESS';
+            }
+        }
+
+        // Handle Step Checkbox Toggles
+        window.toggleStep = async function(stepNumber) {
+            if (!currentMember) {
+                document.getElementById(`check-step-${stepNumber}`).checked = false;
+                showToast('Please sign up or log in first to track your steps.');
+                document.getElementById('user-name').focus();
+                return;
+            }
+
+            const steps = [
+                document.getElementById('check-step-1').checked,
+                document.getElementById('check-step-2').checked,
+                document.getElementById('check-step-3').checked
+            ];
+
+            currentMember.stepsCompleted = steps;
+            updateMemberUI();
+
+            if (db && firebaseUser) {
+                try {
+                    const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'mosiba_waitlist_entries', currentMember.id);
+                    await setDoc(docRef, { stepsCompleted: steps, timestampMs: Date.now() }, { merge: true });
+                } catch (err) {
+                    console.error('Failed to update step state:', err);
+                }
+            } else {
+                renderLedgerTable();
+            }
+
+            if (steps.every(Boolean)) {
+                showToast('All 3 instructions completed! You are verified.');
+            }
+        };
+
+        // Log out / Switch account
+        window.signOutUser = function() {
+            currentMember = null;
+            document.getElementById('waitlist-form').reset();
+            updateMemberUI();
+            showToast('Signed out. Ready for next entry.');
+        };
+
+        window.resetToHome = function(e) {
+            e.preventDefault();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+
+        // Render Waitlist Ledger Modal Table
+        window.renderLedgerTable = function() {
+            const tbody = document.getElementById('ledger-tbody');
+            const emptyState = document.getElementById('ledger-empty');
+            const search = (document.getElementById('ledger-search').value || '').toLowerCase();
+
+            const filtered = allEntries.filter(entry => {
+                return (entry.name || '').toLowerCase().includes(search) ||
+                       (entry.email || '').toLowerCase().includes(search) ||
+                       (entry.handle || '').toLowerCase().includes(search);
+            });
+
+            document.getElementById('ledger-total-label').textContent = `TOTAL RECORDS: ${filtered.length}`;
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+            tbody.innerHTML = filtered.map((entry, idx) => {
+                const doneCount = (entry.stepsCompleted || []).filter(Boolean).length;
+                const badgeClass = doneCount === 3 
+                    ? 'bg-ink text-offwhite font-bold' 
+                    : 'border border-ink/40 text-ink';
+
+                return `
+                    <tr class="hover:bg-stone/50 transition">
+                        <td class="py-3 pr-3 font-mono text-xs text-ash">${String(filtered.length - idx).padStart(2, '0')}</td>
+                        <td class="py-3 px-3 font-bold text-ink">${escapeHtml(entry.name)}</td>
+                        <td class="py-3 px-3 font-mono text-xs text-ink/90">${escapeHtml(entry.email)}</td>
+                        <td class="py-3 px-3 font-mono text-xs text-ash hidden md:table-cell">${entry.handle ? escapeHtml(entry.handle) : '—'}</td>
+                        <td class="py-3 px-3 hidden sm:table-cell">
+                            <span class="font-mono text-[10px] uppercase px-2 py-0.5 rounded-sm ${badgeClass}">
+                                ${entry.lastAction || 'Signed In'} (${doneCount}/3)
+                            </span>
+                        </td>
+                        <td class="py-3 pl-3 text-right font-mono text-[11px] text-ash whitespace-nowrap">${escapeHtml(entry.lastSignedIn || 'Just now')}</td>
+                    </tr>
+                `;
+            }).join('');
+        };
+
+        // Export Ledger to CSV
+        window.exportCSV = function() {
+            if (allEntries.length === 0) {
+                showToast('No entries available to export.');
+                return;
+            }
+            const headers = ['Name', 'Email', 'Social Handle', 'Steps Completed', 'Last Action', 'Timestamp'];
+            const rows = allEntries.map(e => [
+                `"${(e.name || '').replace(/"/g, '""')}"`,
+                `"${(e.email || '').replace(/"/g, '""')}"`,
+                `"${(e.handle || '').replace(/"/g, '""')}"`,
+                `"${(e.stepsCompleted || []).filter(Boolean).length}/3"`,
+                `"${e.lastAction || 'Signed In'}"`,
+                `"${e.lastSignedIn || ''}"`
+            ]);
+            const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `MOSIBA_Waitlist_Entries_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            showToast('Exported waitlist CSV file.');
+        };
+
+        // Modal Controls
+        window.openLedgerModal = function() {
+            renderLedgerTable();
+            document.getElementById('ledger-modal').classList.remove('hidden');
+        };
+
+        window.closeLedgerModal = function() {
+            document.getElementById('ledger-modal').classList.add('hidden');
+        };
+
+        // Copy Utility using execCommand for iframe compatibility
+        window.copyText = function(text, successMsg) {
+            const textarea = document.createElement('textarea');
+            textarea.value = text;
+            textarea.style.position = 'fixed';
+            textarea.style.opacity = '0';
+            document.body.appendChild(textarea);
+            textarea.select();
+            try {
+                document.execCommand('copy');
+                showToast(successMsg || `Copied: ${text}`);
+            } catch (err) {
+                showToast('Unable to copy automatically.');
+            }
+            document.body.removeChild(textarea);
+        };
+
+        window.shareCampaignLink = function() {
+            const shareMsg = `Join the MOSIBA waitlist — follow @nizouvids & @nizouarchives and comment "MAROC" on the video: ${window.location.href}`;
+            copyText(shareMsg, 'Copied share invite to clipboard!');
+        };
+
+        // Toast Notification Helper
+        let toastTimer = null;
+        window.showToast = function(msg) {
+            const toast = document.getElementById('toast');
+            const msgEl = document.getElementById('toast-message');
+            msgEl.textContent = msg;
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+            }, 3400);
+        };
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        // Start App
+        initApp();
+    </script>
+</body>
+</html>
